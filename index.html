@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kantor Kacau</title>
+<meta name="description" content="Rebutan mencari barang di kantor yang berantakan. Dua pemain, dua perangkat.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2f6157">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234f9184'/%3E%3Cpath d='M7 9h13v14H7z' fill='%23e0303a'/%3E%3Cpath d='M20 12h3a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3h-3' fill='none' stroke='%23e0303a' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script defer src="vendor/peerjs.min.js"></script>
+<script defer src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-layar="beranda">
+<canvas id="kanvas"></canvas>
+
+<main class="panel" id="beranda">
+  <h1>Kantor Kacau</h1>
+  <p>Rebutan mencari barang di kantor 100 m² yang berantakan. Dua pemain, dua perangkat.</p>
+  <label>Nama kamu<input id="nama" maxlength="14" autocomplete="nickname" placeholder="Tulis nama"></label>
+  <button class="utama" id="b-masuk" hidden>Masuk ke ruangan</button>
+  <button class="utama" id="b-buat">Buat ruangan</button>
+  <form id="f-kode"><input id="kode" aria-label="Kode ruangan" placeholder="Kode ruangan" autocomplete="off" maxlength="9"><button>Gabung</button></form>
+  <div class="baris"><button id="b-lemari">Lemari penampilan</button><button id="b-latihan">Latihan sendiri</button></div>
+</main>
+
+<main class="panel" id="lobi">
+  <h2 id="lobi-judul">Ruangan kamu</h2>
+  <div id="undang">
+    <div id="qr"></div>
+    <div><span>Kode ruangan</span><strong id="lobi-kode"></strong><button id="b-salin">Bagikan tautan</button></div>
+  </div>
+  <p id="lobi-status" role="status"></p>
+  <fieldset id="lama"><legend>Lama permainan</legend>
+    <label><input type="radio" name="lama" value="120"><span>2 menit</span></label>
+    <label><input type="radio" name="lama" value="180" checked><span>3 menit</span></label>
+    <label><input type="radio" name="lama" value="300"><span>5 menit</span></label>
+  </fieldset>
+  <button class="utama" id="b-mulai" disabled>Mulai main</button>
+  <div class="baris"><button id="b-lemari2">Lemari penampilan</button><button id="b-keluar">Keluar</button></div>
+  <button class="tautan" id="b-ganti" hidden>Ganti perangkat pasangan</button>
+</main>
+
+<main class="panel" id="lemari">
+  <h2>Lemari penampilan</h2>
+  <div id="isi-lemari"></div>
+  <button class="utama" id="b-selesai">Simpan</button>
+</main>
+
+<main class="panel" id="hasil">
+  <h2 id="hasil-judul"></h2>
+  <div id="hasil-skor"></div>
+  <div id="hadiah" hidden><h3>Pilih satu hadiah</h3><div id="kartu"></div><button class="utama" id="b-ambil-hadiah" disabled>Pakai hadiah ini</button></div>
+  <p id="hasil-status" role="status"></p>
+  <button class="utama" id="b-lagi">Main lagi</button>
+  <button id="b-lobi">Kembali</button>
+</main>
+
+<div id="hud">
+  <div id="skor"><div class="s0"><span id="n0"></span><b id="k0">0</b></div><time id="waktu">3:00</time><div class="s1"><b id="k1">0</b><span id="n1"></span></div></div>
+  <div id="memo"><small>Cari sekarang</small><div id="memo-isi"><i id="memo-warna"></i><span id="memo-teks"></span></div><div id="memo-sisa"></div><div id="memo-waktu"><i></i></div></div>
+  <div id="kabar" aria-live="polite"></div>
+  <div id="bidik"></div>
+  <div id="efek-bonus"></div>
+  <div id="besar"></div>
+  <div id="stik"><i></i></div>
+  <button id="t-menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="t-pov"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Dari mata</span></button>
+  <button id="t-jongkok">Jongkok</button>
+  <button id="t-ambil"><span>Ambil</span></button>
+  <div id="tombol-pc"><span><kbd>W A S D</kbd> jalan</span><span><kbd>Klik</kbd> ambil</span><span><kbd>V</kbd> sudut pandang</span><span><kbd>C</kbd> jongkok</span></div>
+  <div id="kunci-tikus">Klik layar untuk mengarahkan pandangan dengan tetikus</div>
+</div>
+
+<dialog id="menu">
+  <h2>Menu</h2>
+  <label>Kepekaan pandangan<input type="range" id="peka" min="0.4" max="2.2" step="0.1"></label>
+  <label class="centang"><input type="checkbox" id="bunyi"> Suara</label>
+  <p>Waktu tetap berjalan selama menu terbuka.</p>
+  <button class="utama" id="m-lanjut">Lanjut main</button>
+  <button id="m-keluar">Keluar dari permainan</button>
+</dialog>
+</body>
+</html>
