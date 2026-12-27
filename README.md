@@ -36,6 +36,8 @@ Halaman online memakai branch `gh-pages`. Setelah commit di `main`: `git push or
 
 ## Teknis
 
+Dua perangkat tidak perlu memakai jaringan yang sama. Bila sambungan langsung tidak terbuka (sering terjadi pada data seluler), permainan otomatis memakai jalur cadangan di `js/awan.js` lewat server MQTT publik, dengan isi pesan terenkripsi memakai kunci dari kode ruangan.
+
 Situs statis tanpa proses build. Three.js untuk 3D, PeerJS untuk koneksi WebRTC langsung antar perangkat, dan qrcode-generator untuk kode QR. Semuanya ada di folder `vendor`. Penampilan dan hadiah disimpan di peramban masing-masing.
 
 Untuk mencoba di komputer: `python -m http.server`, lalu buka `http://localhost:8000`.
