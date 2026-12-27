@@ -34,10 +34,11 @@
     <div><span>Kode ruangan</span><strong id="lobi-kode"></strong><button id="b-salin">Bagikan tautan</button></div>
   </div>
   <p id="lobi-status" role="status"></p>
+  <div id="pilih-mode"><h3>Permainan</h3><div class="pilihan" id="mode"></div><p id="mode-info"></p></div>
   <fieldset id="lama"><legend>Lama permainan</legend>
-    <label><input type="radio" name="lama" value="120"><span>2 menit</span></label>
-    <label><input type="radio" name="lama" value="180" checked><span>3 menit</span></label>
-    <label><input type="radio" name="lama" value="300"><span>5 menit</span></label>
+    <label><input type="radio" name="lama" value="0"><span>Singkat</span></label>
+    <label><input type="radio" name="lama" value="1" checked><span>Sedang</span></label>
+    <label><input type="radio" name="lama" value="2"><span>Panjang</span></label>
   </fieldset>
   <button class="utama" id="b-mulai" disabled>Mulai main</button>
   <div class="baris"><button id="b-lemari2">Lemari penampilan</button><button id="b-keluar">Keluar</button></div>
@@ -65,14 +66,26 @@
   <div id="kabar" aria-live="polite"></div>
   <div id="bidik"></div>
   <div id="efek-bonus"></div>
+  <div id="tas"></div>
+  <div id="arahan" role="status" hidden><small></small><strong></strong><p></p></div>
   <div id="besar"></div>
   <div id="stik"><i></i></div>
   <button id="t-menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <button id="t-pov"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Dari mata</span></button>
   <button id="t-jongkok">Jongkok</button>
+  <button id="t-lempar" hidden>Lempar</button>
   <button id="t-ambil"><span>Ambil</span></button>
-  <div id="tombol-pc"><span><kbd>W A S D</kbd> jalan</span><span><kbd>Klik</kbd> ambil</span><span><kbd>V</kbd> sudut pandang</span><span><kbd>C</kbd> jongkok</span></div>
+  <div id="tombol-pc"><span><kbd>W A S D</kbd> jalan</span><span><kbd>Klik</kbd> ambil</span><span><kbd>F</kbd> lempar</span><span><kbd>V</kbd> sudut pandang</span><span><kbd>C</kbd> jongkok</span></div>
   <div id="kunci-tikus">Klik layar untuk mengarahkan pandangan dengan tetikus</div>
+</div>
+
+<div id="pc" hidden></div>
+
+<div id="balap" hidden>
+  <div class="data"><div><small>Putaran</small><b id="b-putaran">1/3</b></div><div><small>Posisi</small><b id="b-posisi">1</b></div><div><small>km/jam</small><b id="b-laju">0</b></div></div>
+  <div id="b-pesan"></div>
+  <p id="b-bantuan"><b>W</b> gas, <b>S</b> rem, <b>A D</b> belok</p>
+  <div class="setir"><button id="s-kiri" aria-label="Belok kiri"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="s-kanan" aria-label="Belok kanan"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="s-rem">Rem</button></div>
 </div>
 
 <dialog id="menu">

@@ -1,5 +1,6 @@
 // Daftar barang, warna, dan kelompoknya.
 import { Rakit } from './rakit.js';
+import { RAKITAN, geometriBagian } from './rakitan.js';
 
 export const WARNA = {
   merah: '#e0303a', kuning: '#f7c600', hijau: '#2f9e4f', biru: '#2a66dd',
@@ -53,6 +54,7 @@ export const BONUS = {
 
 const simpanan = new Map();
 export function geometriBarang(b) {
+  if (b.tipe === 'suku') return geometriBagian(b.apa, b.i, true);
   const kunci = b.tipe + '|' + b.warna;
   if (!simpanan.has(kunci)) {
     const r = new Rakit();
@@ -64,4 +66,4 @@ export function geometriBarang(b) {
   }
   return simpanan.get(kunci);
 }
-export const namaBarang = (b) => (BONUS[b.tipe] ? BONUS[b.tipe].nama : `${TIPE[b.tipe].nama} ${b.warna}`);
+export const namaBarang = (b) => (b.tipe === 'suku' ? RAKITAN[b.apa].bagian[b.i][0] : BONUS[b.tipe] ? BONUS[b.tipe].nama : `${TIPE[b.tipe].nama} ${b.warna}`);

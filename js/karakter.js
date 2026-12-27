@@ -7,22 +7,49 @@ export const KULIT = ['#fbdcc3', '#f0c19a', '#d99f72', '#b0764b', '#7c4e30'];
 export const WARNA_RAMBUT = ['#2a1c18', '#5a3523', '#a5673a', '#e2b45c', '#c2455a', '#7a5bb5', '#f0eadf'];
 export const WARNA_BAJU = ['#e8506e', '#f4b62c', '#3f9e76', '#3c79d6', '#8c5cc9', '#f29ac0', '#f6f1e6', '#2d3038'];
 // kunci: true berarti hanya bisa didapat dengan menang
+export const WARNA_BULU = ['#f2a154', '#f6efe4', '#8d8f98', '#6b4a35', '#6cc06a', '#f3a6c4', '#6fb4e8', '#35373f'];
+const POSTUR = { mungil: [.86, 1.14], sedang: [1, 1], jangkung: [1.12, .88] }, TUBUH = { ramping: .86, sedang: 1, berisi: 1.24 };
 export const LEMARI = {
+  bentuk: { nama: 'Bentuk', isi: { orang: { nama: 'Orang' }, kucing: { nama: 'Kucing' }, kelinci: { nama: 'Kelinci' }, panda: { nama: 'Panda' }, dino: { nama: 'Dino' }, robot: { nama: 'Robot' } } },
+  postur: { nama: 'Tinggi badan', isi: { mungil: { nama: 'Mungil' }, sedang: { nama: 'Sedang' }, jangkung: { nama: 'Jangkung' } } },
+  tubuh: { nama: 'Bentuk tubuh', isi: { ramping: { nama: 'Ramping' }, sedang: { nama: 'Sedang' }, berisi: { nama: 'Berisi' } } },
   rambut: { nama: 'Rambut', isi: { bob: { nama: 'Bob' }, pendek: { nama: 'Pendek' }, hijab: { nama: 'Hijab' }, kuncir: { nama: 'Kuncir kuda', kunci: 1 }, sanggul: { nama: 'Sanggul', kunci: 1 }, panjang: { nama: 'Lurus panjang', kunci: 1 }, ikal: { nama: 'Ikal', kunci: 1 } } },
   baju: { nama: 'Baju', isi: { kemeja: { nama: 'Kemeja' }, kaos: { nama: 'Kaos' }, gaun: { nama: 'Gaun', kunci: 1 }, blazer: { nama: 'Blazer', kunci: 1 }, kebaya: { nama: 'Kebaya', kunci: 1 }, pesta: { nama: 'Gaun pesta', kunci: 1 } } },
   hiasan: { nama: 'Hiasan', isi: { tanpa: { nama: 'Tanpa' }, kacamata: { nama: 'Kacamata' }, pita: { nama: 'Pita', kunci: 1 }, bunga: { nama: 'Bunga', kunci: 1 }, mutiara: { nama: 'Mutiara', kunci: 1 }, mahkota: { nama: 'Mahkota', kunci: 1 }, sayap: { nama: 'Sayap peri', kunci: 1 } } },
   efek: { nama: 'Efek', isi: { tanpa: { nama: 'Tanpa' }, kilau: { nama: 'Kilau emas', kunci: 1 }, kelopak: { nama: 'Kelopak bunga', kunci: 1 } } },
 };
-export const AWAL = { rambut: 'bob', baju: 'kemeja', hiasan: 'tanpa', efek: 'tanpa', kulit: 1, warnaRambut: 0, warnaBaju: 0 };
+export const AWAL = { bentuk: 'orang', postur: 'sedang', tubuh: 'sedang', warnaBulu: 0, rambut: 'bob', baju: 'kemeja', hiasan: 'tanpa', efek: 'tanpa', kulit: 1, warnaRambut: 0, warnaBaju: 0 };
 export function rapikan(g) {
   const h = { ...AWAL }; g = g && typeof g === 'object' ? g : {};
   for (const k of Object.keys(LEMARI)) if (Object.hasOwn(LEMARI[k].isi, g[k])) h[k] = g[k];
-  for (const [k, d] of [['kulit', KULIT], ['warnaRambut', WARNA_RAMBUT], ['warnaBaju', WARNA_BAJU]]) if (Number.isInteger(g[k]) && d[g[k]]) h[k] = g[k];
+  for (const [k, d] of [['kulit', KULIT], ['warnaRambut', WARNA_RAMBUT], ['warnaBaju', WARNA_BAJU], ['warnaBulu', WARNA_BULU]]) if (Number.isInteger(g[k]) && d[g[k]]) h[k] = g[k];
   return h;
+}
+
+function kepalaHewan(r, g, w) {
+  const R = .22, tua = '#26242a', robot = g.bentuk === 'robot', panda = g.bentuk === 'panda', dino = g.bentuk === 'dino';
+  if (robot) {
+    r.kotak(.38, .32, .32, w, 0, 0, 0).kotak(.32, .2, .02, '#1c2430', 0, .01, .162).tabung(.012, .012, .1, '#aeb7bd', 0, .2, 0).bola(.032, '#ff5d5d', 0, .265, 0).tabung(.05, .05, .05, '#aeb7bd', .21, 0, 0, 0, 0, P / 2).tabung(.05, .05, .05, '#aeb7bd', -.21, 0, 0, 0, 0, P / 2);
+    for (const s of [-1, 1]) r.bola(.036, '#7ff0ff', s * .08, .03, .174, 1, 1.25, .3, 14); r.cincin(.04, .008, '#7ff0ff', 0, -.03, .174, 0, 0, P, P); return;
+  }
+  r.bola(R, w, 0, 0, 0, 1.04, .94, .96, 26);
+  for (const s of [-1, 1]) {
+    if (g.bentuk === 'kucing') r.tambah(new THREE.ConeGeometry(.075, .15, 4), w, s * .13, .2, 0, 0, P / 4, s * -.3).tambah(new THREE.ConeGeometry(.045, .1, 4), '#f7b3bd', s * .128, .195, .028, 0, P / 4, s * -.3);
+    if (g.bentuk === 'kelinci') r.bola(.06, w, s * .085, .32, -.02, .85, 2.7, .55).bola(.036, '#f7b3bd', s * .085, .32, .012, .8, 3.3, .3);
+    if (panda) r.bola(.075, tua, s * .165, .165, -.01, 1, 1, .6).bola(.058, tua, s * .085, -.002, .165, .95, 1.25, .6);
+    if (dino) r.bola(.014, tua, s * .035, -.03, .325, 1, 1, 1, 8);
+    r.bola(.03, panda ? '#ffffff' : tua, s * .085, .015, dino ? .182 : .197, .8, 1.15, .5, 12).bola(panda ? .018 : .01, panda ? tua : '#ffffff', s * .085 + (panda ? 0 : .009), .03 - (panda ? .012 : 0), dino ? .197 : .212, 1, 1, .5, 8).bola(.03, '#f58f92', s * .145, -.055, .15, 1, .6, .4, 12);
+    if (g.bentuk === 'kucing') for (const k of [-1, 1]) r.kotak(.1, .004, .004, '#ffffff', s * .15, -.055 + k * .014, .185, 0, s * .5, s * k * .16);
+  }
+  if (dino) { r.bola(.13, w, 0, -.055, .2, 1.05, .7, 1).cincin(.06, .006, tua, 0, -.075, .315, .3, 0, P, P); for (let i = 0; i < 4; i++) { const a = -.1 + i * .5; r.tambah(new THREE.ConeGeometry(.04, .09, 4), '#ffd54a', 0, Math.cos(a) * .235, -Math.sin(a) * .235, -a, 0, 0); } } else {
+    r.bola(.065, panda ? '#ffffff' : '#fff6ea', 0, -.06, .175, 1.25, .8, .7).bola(.02, panda ? tua : '#e8707f', 0, -.035, .224, 1.3, .8, .7, 10).cincin(.018, .004, tua, .018, -.065, .222, .2, 0, P, P).cincin(.018, .004, tua, -.018, -.065, .222, .2, 0, P, P);
+    if (g.bentuk === 'kelinci') r.kotak(.026, .026, .008, '#ffffff', 0, -.092, .216);
+  }
 }
 
 function buatKepala(g, kulit, rw, bw) {
   const r = new Rakit(), R = .215;
+  if (g.bentuk !== 'orang') { kepalaHewan(r, g, kulit); g = { ...g, rambut: '' }; } else {
   r.bola(R, kulit, 0, 0, 0, 1, .96, .95, 26);
   for (const s of [-1, 1]) {
     r.bola(.03, '#2b1d1a', s * .08, -.005, .188, .85, 1.35, .5, 12).bola(.01, '#ffffff', s * .08 + .009, .014, .203, 1, 1, .5, 8);
@@ -31,11 +58,12 @@ function buatKepala(g, kulit, rw, bw) {
     r.kotak(.045, .009, .008, g.rambut === 'hijab' ? '#3a2620' : rw, s * .082, .062, .188, -.2, s * .35, 0);
   }
   r.cincin(.026, .0055, '#b43f4c', 0, -.062, .19, .25, 0, P, P).bola(.013, kulit, 0, -.03, .206, 1, .8, 1, 8);
+  }
   if (g.rambut === 'hijab') {
     r.tambah(new THREE.SphereGeometry(R * 1.13, 26, 18, 0, P * 2, .82, P - .82), bw, 0, .005, -.012, P / 2);
     r.cincin(.168, .013, bw, 0, .005, .168).tabung(.15, .27, .2, bw, 0, -.23, -.005, 0, 0, 0, 24).bola(.09, bw, .02, -.2, .13, 1.2, .8, .6);
     r.bola(.014, '#f0c54d', .1, -.19, .19, 1, 1, 1, 8);
-  } else {
+  } else if (g.rambut) {
     r.bola(.035, kulit, .21, -.02, 0, .5, 1, .8, 10).bola(.035, kulit, -.21, -.02, 0, .5, 1, .8, 10);
     r.tambah(new THREE.SphereGeometry(R * 1.09, 26, 14, 0, P * 2, 0, 1.6), rw, 0, .012, -.012, -.42);
     for (let i = 0; i < 5; i++) { const a = -.72 + i * .36; r.bola(.062, rw, Math.sin(a) * .185, .125 - Math.abs(a) * .03, Math.cos(a) * .165, 1, .62, .55, 12); }
@@ -58,6 +86,9 @@ function buatKepala(g, kulit, rw, bw) {
 function buatBadan(g, kulit, bw) {
   const r = new Rakit(), putih = '#fffaf0', tua = new THREE.Color(bw).multiplyScalar(.72).getStyle(), emas = '#f0c54d';
   r.tabung(.055, .06, .08, kulit, 0, .5, 0);
+  if (g.bentuk === 'kucing') r.cincin(.13, .026, kulit, 0, .12, -.27, 0, P / 2, 0, P * 1.1);
+  if (g.bentuk === 'kelinci') r.bola(.07, '#ffffff', 0, .06, -.2); if (g.bentuk === 'panda') r.bola(.05, '#26242a', 0, .06, -.19);
+  if (g.bentuk === 'dino') r.tabung(.09, .015, .36, kulit, 0, -.02, -.28, 1.1).tambah(new THREE.ConeGeometry(.035, .08, 4), '#ffd54a', 0, .06, -.3, -.6);
   if (g.baju === 'kemeja') { r.tabung(.13, .165, .42, bw, 0, .26, 0, 0, 0, 0, 22).tabung(.165, .168, .07, '#39404f', 0, .03, 0, 0, 0, 0, 22).kotak(.075, .05, .02, putih, .045, .455, .115, .2, 0, -.6).kotak(.075, .05, .02, putih, -.045, .455, .115, .2, 0, .6).kotak(.022, .3, .01, tua, 0, .27, .148, -.08); for (let i = 0; i < 3; i++) r.bola(.011, putih, 0, .38 - i * .09, .147 + i * .007, 1, 1, 1, 8); }
   if (g.baju === 'kaos') r.tabung(.13, .17, .44, bw, 0, .25, 0, 0, 0, 0, 22).cincin(.066, .014, tua, 0, .465, 0, P / 2).bola(.05, putih, 0, .3, .13, 1, .95, .35).bola(.02, '#f5a300', 0, .3, .15, 1, 1, .4, 8);
   if (g.baju === 'gaun') { r.tabung(.125, .125, .22, bw, 0, .36, 0, 0, 0, 0, 22).tabung(.13, .31, .4, bw, 0, .06, 0, 0, 0, 0, 28).cincin(.31, .016, putih, 0, -.14, 0, P / 2).tabung(.13, .135, .05, putih, 0, .26, 0, 0, 0, 0, 22).bola(.032, putih, 0, .26, .14, 1.6, .8, .6); for (let i = 0; i < 12; i++) r.bola(.016, putih, Math.sin(i * .524) * .24, .02 + (i % 2) * .07, Math.cos(i * .524) * (.24 - (i % 2) * .0), 1, 1, 1, 7); }
@@ -69,20 +100,21 @@ function buatBadan(g, kulit, bw) {
 }
 
 export function buatKarakter(gaya) {
-  const g = rapikan(gaya), kulit = KULIT[g.kulit], rw = WARNA_RAMBUT[g.warnaRambut], bw = WARNA_BAJU[g.warnaBaju];
+  const g = rapikan(gaya), hewan = g.bentuk !== 'orang', kulit = !hewan ? KULIT[g.kulit] : g.bentuk === 'panda' ? '#f8f6f0' : WARNA_BULU[g.warnaBulu], rw = WARNA_RAMBUT[g.warnaRambut], bw = WARNA_BAJU[g.warnaBaju];
   const grup = new THREE.Group(), isi = new THREE.Group(); grup.add(isi);
   const badan = new THREE.Group(); badan.position.y = .46; isi.add(badan);
   badan.add(buatBadan(g, kulit, bw));
-  const kepala = new THREE.Group(); kepala.position.y = .7; kepala.add(buatKepala(g, kulit, rw, bw)); badan.add(kepala);
+  const [sP, sK] = POSTUR[g.postur], sT = TUBUH[g.tubuh]; isi.scale.setScalar(sP); badan.scale.set(sT, 1, sT);
+  const kepala = new THREE.Group(); kepala.position.y = .7 + (sK - 1) * .2; kepala.scale.set(sK / sT, sK, sK / sT); kepala.add(buatKepala(g, kulit, rw, bw)); badan.add(kepala);
   const rok = ['gaun', 'pesta', 'kebaya'].includes(g.baju), celana = g.baju === 'blazer' ? '#2d3038' : '#39404f';
-  const lengan = [], kaki = [];
+  const lengan = [], kaki = [], anggota = g.bentuk === 'panda' ? '#26242a' : kulit;
   for (const s of [-1, 1]) {
     const a = new THREE.Group(); a.position.set(s * .165, .43, 0);
     const pendek = g.baju === 'kaos' || rok && g.baju !== 'kebaya';
-    const ra = new Rakit().bola(.056, bw, 0, 0, 0, 1, 1, 1, 12).tabung(.045, .04, .3, kulit, 0, -.16, 0, 0, 0, 0, 12).tabung(.054, .052, pendek ? .1 : .27, bw, 0, pendek ? -.05 : -.135, 0, 0, 0, 0, 14).bola(.047, kulit, 0, -.32, 0, 1, 1.1, 1, 12);
+    const ra = new Rakit().bola(.056, bw, 0, 0, 0, 1, 1, 1, 12).tabung(.045, .04, .3, anggota, 0, -.16, 0, 0, 0, 0, 12).tabung(.054, .052, pendek ? .1 : .27, bw, 0, pendek ? -.05 : -.135, 0, 0, 0, 0, 14).bola(.047, anggota, 0, -.32, 0, 1, 1.1, 1, 12);
     if (g.baju === 'pesta' || g.baju === 'gaun') ra.bola(.075, bw, 0, -.02, 0, 1, .9, 1, 12);
     a.add(ra.mesh()); a.rotation.z = s * .16; badan.add(a); lengan.push(a);
-    const k = new THREE.Group(); k.position.set(s * .075, .47, 0);
+    const k = new THREE.Group(); k.position.set(s * .075 * sT, .47, 0); k.scale.x = k.scale.z = sT;
     const rk = new Rakit().tabung(.056, .05, .38, rok ? kulit : celana, 0, -.2, 0, 0, 0, 0, 12).bola(.066, rok ? bw : '#fbfaf5', 0, -.425, .025, .85, .6, 1.35, 12);
     if (!rok) rk.kotak(.09, .018, .16, tuaSol, 0, -.457, .025);
     k.add(rk.mesh()); isi.add(k); kaki.push(k);
@@ -100,10 +132,11 @@ export function buatKarakter(gaya) {
   }
   grup.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.castShadow = true; });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sk = new THREE.Vector3();
-  let fase = 0, waktu = Math.random() * 9, jong = 0, raih = 0;
+  let fase = 0, waktu = Math.random() * 9, jong = 0, raih = 0, oleng = 0;
   return {
     grup, gaya: g, keranjang, tangan: lengan[0],
     raih() { raih = 1; },
+    kena() { oleng = 1; },
     isiKeranjang(warna) {
       const i = isiK.length; if (i > 22) return;
       const b = new THREE.Mesh(KUBUS, new THREE.MeshLambertMaterial({ color: warna })); const a = i * 2.4, d = i ? .03 + (i % 3) * .025 : 0;
@@ -122,6 +155,7 @@ export function buatKarakter(gaya) {
       lengan[0].rotation.z = -.16; lengan[1].rotation.z = .3; isi.position.y = 0; kepala.rotation.set(Math.sin(waktu * 1.3) * .025 - jong * .3, 0, Math.sin(waktu * .9) * .035);
       if (menang) { lengan[0].rotation.set(0, 0, -2.5 + Math.sin(waktu * 9) * .25); isi.position.y = Math.abs(Math.sin(waktu * 4.6)) * .13; }
       if (sedih) kepala.rotation.x = .28;
+      oleng = Math.max(0, oleng - dt * .9); isi.rotation.set(-Math.sin(oleng * P) * .28, 0, Math.sin(oleng * 22) * .16 * oleng);
       if (efek) {
         for (let i = 0; i < 16; i++) {
           const f = (waktu * .22 + i / 16) % 1, a = i * 2.4 + waktu * .7, naik = g.efek === 'kilau';

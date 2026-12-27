@@ -13,6 +13,8 @@ export function buatKantor() {
   const padat = []; // kotak 3D: halangan jalan, kamera, dan pandangan
   const titik = []; // tempat barang
   const wadah = []; // laci dan kardus
+  const pc = []; // tempat duduk dan layar PC
+  const mejaRakit = []; // satu untuk setiap pemain
 
   const padatkan = (w, h, d, x, y, z, jalan = true) => {
     const b = new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2), new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2)).applyMatrix4(r.dasar);
@@ -116,6 +118,7 @@ export function buatKantor() {
     for (let i = 0; i < 6; i++) kertas((acak() - .5) * (lebar - .3), .752, (acak() - .5) * .45);
     spot(-h + .14, .764, .17, 'meja'); spot(-h + .2, .764, -.17, 'meja'); spot(h - .42, .764, .2, 'meja'); spot(h - .16, .764, .02, 'meja'); spot(h - .38, .764, -.2, 'meja');
     spot(-.18, .005, .05, 'lantai');
+    pc.push({ duduk: new THREE.Vector3(-.1, 0, .74).applyMatrix4(r.dasar), layar: new THREE.Vector3(-.1, 1.03, -.168).applyMatrix4(r.dasar), yaw: ry });
   };
   const kursi = (x, z, ry, warna, roboh) => {
     r.letak(x, 0, z, ry);
@@ -183,6 +186,13 @@ export function buatKantor() {
   r.letak(-.15, 0, -3.65); r.tabung(.16, .12, .34, '#3d7fbf', 0, .17, 0); padatkan(.3, .34, .3, 0, .17, 0);
   for (let i = 0; i < 7; i++) r.bola(.05, KERTAS, (acak() - .5) * .22, .33 + acak() * .08, (acak() - .5) * .22, 1, .85, 1, 7);
 
+  // Meja rakit
+  for (const [x, z, w] of [[-4.75, 2.5, '#d32f55'], [4.5, -1.6, '#2a5fc9']]) {
+    r.letak(x, 0, z); blok(.95, .05, .7, '#d9b27c', 0, .7, 0); r.kotak(.97, .03, .72, w, 0, .665, 0);
+    for (const a of [-.42, .42]) for (const b of [-.29, .29]) r.kotak(.05, .66, .05, BESI_TUA, a, .33, b);
+    padatkan(.95, .4, .7, 0, .2, 0); padat.at(-1).hanyaJalan = true; mejaRakit.push(new THREE.Vector3(x, .73, z));
+  }
+
   // Kardus
   for (const [x, z, ry] of [[-5.65, -3.4, 0], [5.7, -3.45, 0], [3.35, 3.45, P], [-.9, 3.5, P], [-5.6, 1.45, P / 2], [5.8, 2.55, -P / 2]]) {
     r.letak(x, 0, z, ry);
@@ -210,8 +220,17 @@ export function buatKantor() {
   for (const w of wadah) { w.mesh.castShadow = true; w.mesh.receiveShadow = true; }
 
   const jalan = padat.filter((p) => p.jalan), halang = padat.filter((p) => !p.hanyaJalan && !p.tembus);
+  // Peta jalan untuk robot latihan
+  const S = .2, NX = Math.floor(PANJANG / S), NZ = Math.floor(LEBAR / S), peta = [];
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) peta.push(bebas((i + .5) * S - HX, (j + .5) * S - HZ, .25));
+  const sel = (p) => { let hasil = 0, d = 1e9; for (let k = 0; k < peta.length; k++) if (peta[k]) { const e = Math.hypot((k % NX + .5) * S - HX - p.x, (Math.floor(k / NX) + .5) * S - HZ - p.z); if (e < d) { d = e; hasil = k; } } return hasil; };
   return {
-    grup, lampu, kipas, titik, wadah,
+    grup, lampu, kipas, titik, wadah, pc, mejaRakit,
+    jalur(a, b) {
+      const dari = sel(b), ke = sel(a), asal = new Int32Array(peta.length).fill(-1), q = [dari]; asal[dari] = dari;
+      for (let n = 0; n < q.length && asal[ke] < 0; n++) { const k = q[n], x = k % NX; for (const [m, ya] of [[k - 1, x > 0], [k + 1, x < NX - 1], [k - NX, true], [k + NX, true]]) if (ya && peta[m] && asal[m] < 0) { asal[m] = k; q.push(m); } }
+      if (asal[ke] < 0) return null; const hasil = []; for (let k = ke; ; k = asal[k]) { hasil.push({ x: (k % NX + .5) * S - HX, z: (Math.floor(k / NX) + .5) * S - HZ }); if (k === dari) return hasil; }
+    },
     // Geser pemain keluar dari halangan
     tahan(pos, jari = .23) {
       for (let u = 0; u < 3; u++) for (const p of jalan) {

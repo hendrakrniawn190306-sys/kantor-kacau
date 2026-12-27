@@ -2,8 +2,12 @@ import * as THREE from 'three';
 import { BAHAN } from './rakit.js';
 import { WARNA, BONUS, geometriBarang, namaBarang } from './barang.js';
 import { buatKantor, PANJANG, LEBAR } from './kantor.js';
-import { buatKarakter, rapikan, LEMARI, KULIT, WARNA_RAMBUT, WARNA_BAJU } from './karakter.js';
-import { Wasit, cocok, kalimat } from './wasit.js';
+import { buatKarakter, rapikan, LEMARI, KULIT, WARNA_RAMBUT, WARNA_BAJU, WARNA_BULU } from './karakter.js';
+import { Wasit, cocok, kalimat, MODE, TAS } from './wasit.js';
+import { RAKITAN, geometriBagian } from './rakitan.js';
+import { LayarPC } from './layarpc.js';
+import { Balap } from './mobil.js';
+import { Robot } from './robot.js';
 import { Jaringan, kodeBaru, rapikanKode } from './jaringan.js';
 import { aktifkan, aturBunyi, bunyi } from './suara.js';
 
@@ -13,11 +17,11 @@ const sentuh = matchMedia('(pointer: coarse)').matches; document.body.classList.
 
 // ---------- Simpanan di perangkat ini ----------
 const KUNCI = 'kantor-kacau';
-const simpan = { nama: '', gaya: {}, punya: [], hadiah: 0, kode: '', tanda: '', pasangan: '', peka: 1, bunyi: true, pov: 0 };
+const simpan = { nama: '', gaya: {}, punya: [], hadiah: 0, kode: '', tanda: '', pasangan: '', peka: 1, bunyi: true, pov: 0, mode: 'campuran' };
 try { Object.assign(simpan, JSON.parse(localStorage.getItem(KUNCI) || '{}')); } catch { /* simpanan rusak diabaikan */ }
 const catat = () => { try { localStorage.setItem(KUNCI, JSON.stringify(simpan)); } catch { /* mode privat */ } };
-if (!Array.isArray(simpan.punya)) simpan.punya = [];
-if (!simpan.gaya?.rambut) { const n = (k) => Math.floor(Math.random() * k); simpan.gaya = { rambut: ['bob', 'pendek', 'hijab'][n(3)], baju: ['kemeja', 'kaos'][n(2)], kulit: n(4), warnaRambut: n(4), warnaBaju: n(7) }; }
+if (!Array.isArray(simpan.punya)) simpan.punya = []; if (!Object.hasOwn(MODE, simpan.mode)) simpan.mode = 'campuran';
+if (!simpan.gaya?.rambut && !simpan.gaya?.bentuk) { const n = (k) => Math.floor(Math.random() * k); simpan.gaya = { rambut: ['bob', 'pendek', 'hijab'][n(3)], baju: ['kemeja', 'kaos'][n(2)], kulit: n(4), warnaRambut: n(4), warnaBaju: n(7) }; }
 simpan.gaya = rapikan(simpan.gaya); simpan.kode = rapikanKode(simpan.kode) || kodeBaru(); simpan.tanda ||= kodeBaru(24); catat();
 aturBunyi(simpan.bunyi);
 const bersihNama = (n) => String(n ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 14);
@@ -70,9 +74,9 @@ function susunPanggung() {
   if (layar === 'main') return;
   for (const t of tokohP) t.k.buang(); tokohP = []; kertasRia.visible = false;
   const tambah = (gaya, x, no) => { const k = buatKarakter(gaya); k.keranjang.visible = false; k.grup.position.x = x; panggung.add(k.grup); tokohP.push({ k, no }); };
-  const berdua = lawan && (layar === 'lobi' || layar === 'hasil') && !latihan;
+  const berdua = lawan && (layar === 'lobi' || layar === 'hasil');
   const sisi = aku ? .48 : -.48; tambah(simpan.gaya, berdua ? sisi : 0, aku); if (berdua) tambah(lawan.gaya, -sisi, 1 - aku);
-  if (layar === 'hasil' && hasilAkhir && (latihan || hasilAkhir[aku] > hasilAkhir[1 - aku])) kertasRia.visible = true;
+  if (layar === 'hasil' && hasilAkhir && hasilAkhir[aku] > hasilAkhir[1 - aku]) kertasRia.visible = true;
 }
 
 // ---------- Beranda dan lobi ----------
@@ -85,17 +89,17 @@ addEventListener('pointerdown', aktifkan); addEventListener('keydown', aktifkan)
 
 const status = (t) => { $('lobi-status').textContent = t; };
 function segarLobi() {
-  $('b-mulai').hidden = $('lama').hidden = !tuan; $('undang').hidden = !tuan || !!lawan; $('b-ganti').hidden = !tuan || !simpan.pasangan;
-  $('lobi-judul').textContent = tuan ? 'Ruangan kamu' : 'Ruangan teman';
-  $('b-mulai').disabled = $('b-lagi').disabled = !latihan && !(lawan && lawanSiap);
+  $('b-mulai').hidden = $('lama').hidden = $('pilih-mode').hidden = !tuan; $('undang').hidden = !tuan || !!lawan; $('b-ganti').hidden = !tuan || latihan || !simpan.pasangan;
+  $('lobi-judul').textContent = latihan ? 'Latihan' : tuan ? 'Ruangan kamu' : 'Ruangan teman';
+  $('b-mulai').disabled = $('b-lagi').disabled = !(lawan && lawanSiap);
   if (layar === 'hasil') { $('hasil-status').textContent = latihan ? '' : !lawan ? 'Teman kamu terputus. Menunggu tersambung lagi.' : tuan ? (lawanSiap ? '' : `${lawan.nama} masih memilih hadiah.`) : `Menunggu ${lawan.nama} memulai ronde baru.`; $('b-lagi').hidden = !tuan; }
-  if (lawan) status(tuan ? `${lawan.nama} sudah tersambung.${lawanSiap ? ' Siap dimulai.' : ''}` : `Tersambung dengan ${lawan.nama}. Tunggu permainan dimulai.`);
+  if (latihan) status('Lawanmu robot. Menang di latihan tidak memberi hadiah.'); else if (lawan) status(tuan ? `${lawan.nama} sudah tersambung.${lawanSiap ? ' Siap dimulai.' : ''}` : `Tersambung dengan ${lawan.nama}. Tunggu permainan dimulai.`);
 }
 const profil = () => ({ nama: simpan.nama, gaya: simpan.gaya, siap: !simpan.hadiah && layar !== 'lemari' });
 const kabariProfil = () => { jar?.kirim({ t: 'profil', ...profil() }); segarLobi(); };
 function terimaProfil(d) {
   lawan = { nama: bersihNama(d.nama) || 'Teman', gaya: rapikan(d.gaya) }; lawanSiap = !!d.siap;
-  if (layar === 'main') { if (!latihan) { pasangTokoh(1 - aku, lawan.gaya); papan(); } } else susunPanggung();
+  if (layar === 'main') { pasangTokoh(1 - aku, lawan.gaya); papan(); } else susunPanggung();
   segarLobi();
 }
 const alasan = { siap: 'Bagikan tautan atau kode ini ke satu perangkat lain.', menghubungi: 'Menghubungi ruangan.', 'belum-ada': 'Ruangan belum dibuka. Minta temanmu menekan Buat ruangan. Mencoba lagi otomatis.', dipakai: 'Ruangan ini masih terbuka di tab atau perangkat lain. Tutup dulu, lalu tunggu sebentar.', gagal: 'Belum bisa tersambung. Periksa internet. Mencoba lagi otomatis.' };
@@ -108,11 +112,13 @@ const peristiwa = {
   putus: () => { const n = lawan?.nama || 'Teman'; lawan = null; lawanSiap = false; if (layar === 'main') kabar(`${n} terputus. Menyambung lagi.`); else susunPanggung(); status(`${n} terputus. Menunggu tersambung lagi.`); segarLobi(); },
   pesan: terima,
 };
+const AKSI = ['ambil', 'buka', 'pasang', 'lempar', 'duduk', 'langkah'];
 function terima(d) {
+  if (d.t === 'm') { balap?.lawan(d); return; }
   if (d.t === 'profil') return terimaProfil(d);
   if (d.t === 'tolak' && !tuan) { jar.tutup(); return status({ penuh: 'Ruangan ini sudah berisi dua perangkat.', terkunci: 'Ruangan ini terkunci untuk perangkat lain. Minta pemiliknya menekan Ganti perangkat pasangan.' }[d.alasan] || 'Tidak bisa masuk.'); }
   if (d.t === 'p') { if (![d.x, d.z, d.y, d.l].every(Number.isFinite)) return; dia.tx = jepit(d.x, -PANJANG / 2, PANJANG / 2); dia.tz = jepit(d.z, -LEBAR / 2, LEBAR / 2); dia.tyaw = d.y; dia.laju = jepit(d.l, 0, 6); dia.jongkok = !!d.j; return; }
-  if (tuan) { if (!wasit) return; if (d.t === 'ambil?') wasit.ambil(1, d.id); if (d.t === 'buka?') wasit.buka(1, d.id); } else terapkan(d);
+  if (tuan) { if (!wasit) return; const n = String(d.t).slice(0, -1); if (AKSI.includes(n) && d.t.endsWith('?')) wasit[n](1, n === 'lempar' || n === 'langkah' ? d.d || {} : d.d); } else terapkan(d);
 }
 function bukaRuangan() {
   tuan = true; latihan = false; aku = 0; lawan = null; lawanSiap = false; ke('lobi'); status('Menyiapkan ruangan.');
@@ -127,13 +133,16 @@ function gabung(kode) {
   if (!adaNama()) return; if (kode.length < 8) { $('kode').focus(); return; }
   tuan = false; latihan = false; aku = 1; lawan = null; ke('lobi'); status('Menghubungi ruangan.'); jar = new Jaringan(peristiwa); jar.gabung(kode, () => ({ tanda: simpan.tanda, ...profil() })); segarLobi();
 }
-function keluar() { jar?.tutup(); jar = null; clearInterval(pewaktu); wasit = null; lawan = null; latihan = false; aku = 0; tuan = true; ke('beranda'); }
+function keluar() { jar?.tutup(); jar = null; clearInterval(pewaktu); wasit = null; robot = null; tutupPc(); lawan = null; latihan = false; aku = 0; tuan = true; ke('beranda'); }
 $('b-buat').onclick = () => adaNama() && bukaRuangan();
 $('b-masuk').onclick = () => gabung(kodeTautan);
 $('f-kode').onsubmit = (e) => { e.preventDefault(); gabung(rapikanKode($('kode').value)); };
-$('b-latihan').onclick = () => { tuan = true; latihan = true; aku = 0; lawan = null; mulaiRonde(120); };
-$('b-keluar').onclick = keluar; $('b-mulai').onclick = $('b-lagi').onclick = () => mulaiRonde(latihan ? 120 : +document.querySelector('[name=lama]:checked').value);
-$('b-lobi').onclick = () => { if (latihan) keluar(); else { ke('lobi'); kabariProfil(); } };
+$('b-latihan').onclick = () => { tuan = true; latihan = true; aku = 0; lawan = { nama: 'Robot', gaya: rapikan(ROBOT) }; lawanSiap = true; ke('lobi'); segarLobi(); };
+for (const [k, [n]] of Object.entries(MODE)) { const b = document.createElement('button'); b.textContent = n; b.dataset.k = k; b.onclick = () => { simpan.mode = k; catat(); lukisMode(); }; $('mode').append(b); }
+function lukisMode() { for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.k === simpan.mode); $('mode-info').textContent = `${MODE[simpan.mode][1]}${/\.$/.test(MODE[simpan.mode][1]) ? '' : '.'}`; }
+lukisMode();
+$('b-keluar').onclick = keluar; $('b-mulai').onclick = $('b-lagi').onclick = () => mulaiRonde();
+$('b-lobi').onclick = () => { ke('lobi'); kabariProfil(); };
 $('b-ganti').onclick = () => { if (!confirm('Lepaskan perangkat pasangan dan buat kode baru? Tautan lama tidak berlaku lagi.')) return; simpan.pasangan = ''; simpan.kode = kodeBaru(); catat(); jar.tutup(); bukaRuangan(); };
 $('b-salin').onclick = async () => {
   const b = $('b-salin');
@@ -149,6 +158,7 @@ function lukisLemari() {
   const tombol = (p, aktif, f) => { const b = document.createElement('button'); b.setAttribute('aria-pressed', aktif); b.onclick = f; p.append(b); return b; };
   const palet = (judul, k, d) => { const p = blok(judul); d.forEach((c, i) => { const b = tombol(p, simpan.gaya[k] === i, () => ganti(k, i)); b.className = 'cat'; b.style.background = c; b.setAttribute('aria-label', `${judul} ${i + 1}`); }); };
   for (const [j, l] of Object.entries(LEMARI)) {
+    if (j === 'rambut' && simpan.gaya.bentuk !== 'orang') { if (simpan.gaya.bentuk !== 'panda') palet('Warna badan', 'warnaBulu', WARNA_BULU); continue; }
     const p = blok(l.nama);
     for (const [k, v] of Object.entries(l.isi)) {
       const terkunci = v.kunci && !simpan.punya.includes(kunciBarang(j, k));
@@ -156,7 +166,7 @@ function lukisLemari() {
     }
     if (j === 'rambut') palet('Warna rambut', 'warnaRambut', WARNA_RAMBUT); if (j === 'baju') palet('Warna baju dan hijab', 'warnaBaju', WARNA_BAJU);
   }
-  palet('Warna kulit', 'kulit', KULIT);
+  if (simpan.gaya.bentuk === 'orang') palet('Warna kulit', 'kulit', KULIT);
   const c = document.createElement('p'); c.textContent = 'Pilihan bergaris putus terbuka saat kamu menang melawan teman.'; w.append(c);
 }
 const bukaLemari = () => { asalLemari = layar; lukisLemari(); ke('lemari'); kabariProfil(); };
@@ -179,85 +189,153 @@ function tampilHadiah() {
 }
 $('b-ambil-hadiah').onclick = () => { if (!pilihanHadiah) return; simpan.punya.push(kunciBarang(pilihanHadiah.j, pilihanHadiah.k)); simpan.hadiah--; catat(); bunyi.bonus(); tampilHadiah(); kabariProfil(); };
 
-// ---------- Ronde ----------
-function mulaiRonde(lama) {
-  if (!latihan && !lawan) return;
+// ---------- Ronde dan babak ----------
+const ROBOT = { bentuk: 'robot', warnaBulu: 6, baju: 'kaos', warnaBaju: 3 };
+let robot = null, balap = null;
+const pcLayar = new LayarPC($('pc'), { kirim: (d) => aksi('langkah', d), nama: (i) => namaPemain(i), bunyi: (n) => bunyi[n]?.() });
+// Semua aksi lewat wasit: langsung bila di perangkat tuan ruangan, lewat jaringan bila tamu
+function aksi(nama, isi) { if (tuan) wasit?.[nama](0, isi); else jar?.kirim({ t: nama + '?', d: isi }); }
+function mulaiRonde() {
+  if (!lawan) return;
   clearInterval(pewaktu);
-  Object.assign(saya, { x: 0, z: -2.3 }); Object.assign(dia, { tx: .2, tz: 2.3 });
-  wasit = new Wasit({ titik: kantor.titik, wadah: kantor.wadah, lama, posisi: () => [saya, latihan ? null : { x: dia.tx, z: dia.tz }], siar: (d) => { jar?.kirim(d); terapkan(d); } });
-  wasit.siar(wasit.keadaan()); pewaktu = setInterval(() => wasit?.detak(), 150);
+  Object.assign(saya, { x: 0, z: -2.3 }); Object.assign(dia, { tx: .2, tz: 2.3, jongkok: false });
+  wasit = new Wasit({ titik: kantor.titik, wadah: kantor.wadah, pc: kantor.pc, meja: kantor.mejaRakit, latihan, mode: simpan.mode, panjang: +document.querySelector('[name=lama]:checked').value,
+    posisi: () => [saya, { x: dia.tx, z: dia.tz, jongkok: dia.jongkok }], siar: (d) => { jar?.kirim(d); terapkan(d); },
+    rapat: (a, b) => (Math.abs(b.x) > PANJANG / 2 || Math.abs(b.z) > LEBAR / 2 || b.y > 3 ? 0 : kantor.sinar(a, b)) });
+  robot = latihan ? new Robot(wasit, kantor, dia, saya) : null;
+  wasit.siar(wasit.keadaan()); pewaktu = setInterval(() => wasit?.detak(), 45);
 }
 const kini = () => performance.now();
 function pasangTokoh(i, gaya) {
-  const isi = main.skor[i]; tokoh[i]?.buang(); tokoh[i] = buatKarakter(gaya); dunia.add(tokoh[i].grup);
-  for (let k = 0; k < isi; k++) tokoh[i].isiKeranjang(Object.values(WARNA)[k % 8]);
-  if (i !== aku) { const p = papanNama(namaPemain(i), i); p.position.y = 1.72; tokoh[i].grup.add(p); }
+  tokoh[i]?.buang(); tokoh[i] = buatKarakter(gaya); dunia.add(tokoh[i].grup);
+  if (i !== aku) { const p = papanNama(namaPemain(i), i); p.position.y = 1.86; tokoh[i].grup.add(p); }
 }
 function papanNama(teks, i) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '700 34px Bricolage, sans-serif'; const w = Math.min(250, g.measureText(teks).width + 32);
-  g.fillStyle = i ? '#2a5fc9' : '#d32f55'; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 52, 12); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(teks, 128, 33, 230);
+  g.fillStyle = WP[i]; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 52, 12); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(teks, 128, 33, 230);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.set(.9, .225, 1); return s;
 }
+const WP = ['#d32f55', '#2a5fc9'];
 const garis = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide })); garis.visible = false; garis.matrixAutoUpdate = false; dunia.add(garis);
 const bahanSorot = new THREE.MeshBasicMaterial({ color: '#ffd400', depthTest: false, transparent: true, opacity: .75 });
-const terbang = [];
+// Penanda PC dan meja rakit milik setiap pemain
+const tanda = WP.map((w) => {
+  const g = new THREE.Group(), p = new THREE.Mesh(new THREE.ConeGeometry(.13, .26, 4), new THREE.MeshBasicMaterial({ color: w, depthTest: false, transparent: true })); p.rotation.x = Math.PI; p.renderOrder = 6;
+  const l = new THREE.Mesh(new THREE.PlaneGeometry(.47, .29), new THREE.MeshBasicMaterial({ color: w })); g.add(p, l); g.visible = false; dunia.add(g); return { g, p, l };
+});
+const rakitan = [0, 1].map((i) => { const g = new THREE.Group(); g.position.copy(kantor.mejaRakit[i]); g.scale.setScalar(.8); g.visible = false; dunia.add(g); return g; });
+const bahanBayang = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false });
+function susunRakitan(b) {
+  rakitan.forEach((g, i) => { g.clear(); g.visible = b.jenis === 'rakit'; if (!g.visible) return; g.rotation.y = 0; RAKITAN[b.apa].bagian.forEach((_, k) => { const ada = b.pasang[i].includes(k), m = new THREE.Mesh(geometriBagian(b.apa, k, false), ada ? BAHAN : bahanBayang); m.castShadow = ada; g.add(m); }); });
+}
+const terbang = [], peluru = [];
 function taruhBarang(b, muncul) {
   const t = kantor.titik[b.spot], m = new THREE.Mesh(geometriBarang(b), BAHAN); m.castShadow = !sentuh; m.position.set(t.x, t.y, t.z);
   m.rotation.y = t.wadah !== undefined ? 0 : (b.id * 2.4) % 6.28; if (t.wadah !== undefined) m.scale.setScalar(.85); dunia.add(m); main.barang.set(b.id, { ...b, mesh: m, t, umur: muncul ? 0 : 1 });
 }
-function copot(id) { const b = main.barang.get(id); if (!b) return null; main.barang.delete(id); if (b.sorot) { dunia.remove(b.sorot); } if (main.sasaran?.b === b) main.sasaran = null; return b; }
+function copot(id) { const b = main.barang.get(id); if (!b) return null; main.barang.delete(id); lepasSorot(b); if (main.sasaran?.b === b) main.sasaran = null; return b; }
 
+function arahan(kecil, besarT, isi) { const a = $('arahan'); a.hidden = false; a.children[0].textContent = kecil; a.children[1].textContent = besarT; a.children[2].textContent = isi; a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; }
+function tutupPc() { pcLayar.tutup(); if (balap) { balap.buang(); balap = null; } $('balap').hidden = true; document.body.classList.remove('balapan'); saya.duduk = null; }
+function mulaiBabak(b) {
+  tutupPc(); main.babak = b; Object.assign(main, { akhir: kini() + b.sisa * 1000, lama: b.langsung ? 0 : b.lama, beku: 0, cepat: 0, sorot: 0, sasaran: null, hitungLalu: null, detikLalu: null, perintah: null });
+  for (const p of peluru) dunia.remove(p.m); peluru.length = 0; susunRakitan(b);
+  tanda.forEach((t, i) => { t.g.visible = b.jenis === 'rakit' || (b.jenis === 'pc' && !b.langsung); t.l.visible = b.jenis === 'pc'; if (b.jenis === 'pc') { const k = kantor.pc[b.pc[i]]; t.g.position.copy(k.layar); t.g.rotation.y = k.yaw; } else { t.g.position.copy(kantor.mejaRakit[i]); t.g.rotation.y = 0; } });
+  if (b.p) perintahBaru(b.p, true); lukisMemo(); lukisTas();
+  const [judul, isi] = MODE[b.game || b.jenis], n = b.total > 1 ? `Babak ${b.no} dari ${b.total}` : 'Bersiap';
+  if (b.tahap === 'usai') return; if (b.jenis === 'pc' && b.tahap === 'main') { bukaPc(b.game, b.s); return; }
+  if (main.akhir - kini() > main.lama * 1000) arahan(n, b.jenis === 'rakit' ? `Rakit ${RAKITAN[b.apa].nama}` : judul, (b.jenis === 'pc' && !b.langsung ? `Duduk di PC dengan panah ${warnaku()}. ` : '') + isi);
+}
+const warnaku = () => (aku ? 'biru' : 'merah');
+function bukaPc(game, s) {
+  $('arahan').hidden = true; tanda.forEach((t) => { t.g.visible = false; }); main.babak.tahap = 'main'; main.babak.game = game; dudukkan(aku); document.exitPointerLock?.(); tekan.clear(); if ($('menu').open) $('menu').close();
+  if (game === 'mobil') { const g = [simpan.gaya, lawan?.gaya || {}]; balap = new Balap({ sirkuit: s.sirkuit, tunggu: s.tunggu, aku, gaya: aku ? [g[1], g[0]] : g, robot: latihan }); balap.on = (n) => bunyi[n === 'panah' ? 'bonus' : 'salah'](); balap.hitung = null; $('balap').hidden = false; document.body.classList.add('balapan'); return; }
+  pcLayar.buka(game, aku); pcLayar.terima(s);
+}
+function dudukkan(i) { const k = kantor.pc[main.babak.pc[i]]; if (i === aku) { saya.duduk = k; saya.x = k.duduk.x; saya.z = k.duduk.z; saya.hadap = saya.yaw = k.yaw; saya.pitch = -.15; saya.jongkok = false; $('t-jongkok').classList.remove('aktif'); $('t-jongkok').textContent = 'Jongkok'; } }
+function lukisMemo() {
+  const b = main.babak, p = main.perintah, w = $('memo-sisa'); w.textContent = ''; w.className = ''; let teks = '', warna, kecil = 'Cari sekarang';
+  if (p) { warna = WARNA[p.nilai[1] || p.nilai[0]]; teks = b.jenis === 'serang' ? kalimat(p) : `${p.butuh} ${kalimat(p)}`; if (b.jenis === 'serang') kecil = `Lempar ${namaPemain(1 - aku)} pakai`; else for (let i = 0; i < p.butuh; i++) { const x = document.createElement('i'); if (i < p.butuh - p.sisa) x.className = 'ada'; w.append(x); } }
+  if (b.jenis === 'rakit') { teks = RAKITAN[b.apa].nama; kecil = 'Rakit sekarang'; w.className = 'daftar'; RAKITAN[b.apa].bagian.forEach(([n], i) => { const x = document.createElement('span'); x.textContent = n; if (b.pasang[aku].includes(i)) x.className = 'ada'; else if (b.tas[aku].includes(i)) x.className = 'bawa'; w.append(x); }); }
+  if (b.jenis === 'pc') { kecil = MODE[b.game][0]; teks = saya.duduk ? `Menunggu ${namaPemain(1 - aku)}` : `Duduk di PC berpanah ${warnaku()}`; warna = WP[aku]; }
+  $('memo-warna').hidden = !warna; $('memo-warna').style.background = warna || ''; $('memo-teks').textContent = teks; $('memo').querySelector('small').textContent = kecil;
+}
+function lukisTas() {
+  const b = main.babak, t = b.tas?.[aku] || [], s = b.jenis === 'serang'; $('t-lempar').hidden = !(s && t.length); $('t-lempar').textContent = `Lempar (${t.length})`;
+  $('tas').textContent = !t.length ? '' : `Dibawa ${t.length}/${TAS}: ${t.map((x) => (s ? namaBarang(x) : RAKITAN[b.apa].bagian[x][0])).join(', ')}`;
+}
 function terapkan(d) {
   if (d.t === 'ping') return;
   if (d.t !== 'mulai' && layar !== 'main') return;
-  const akuYang = d.siapa === aku, b = main.barang.get(d.id);
+  const akuYang = d.siapa === aku, b = main.barang.get(d.id), k = main.babak;
   switch (d.t) {
     case 'mulai': {
-      const lanjut = d.sisa < d.lama; const masihMain = layar === 'main';
+      const lanjut = d.b.no > 1 || d.b.sisa < d.b.lama; const masihMain = layar === 'main'; hasilAkhir = null;
       for (const x of [...main.barang.keys()]) dunia.remove(copot(x).mesh); for (const f of terbang) dunia.remove(f.m); terbang.length = 0;
       for (const x of d.barang) taruhBarang(x);
       for (const w of kantor.wadah) w.buka = d.buka.includes(w.id);
-      Object.assign(main, { skor: [...d.skor], lama: d.lama, akhir: kini() + d.sisa * 1000, beku: 0, cepat: 0, sorot: 0, sasaran: null, detikLalu: 99 });
+      main.skor = [...d.skor];
       if (!(lanjut && masihMain)) Object.assign(saya, aku ? { x: .2, z: 2.3, yaw: 0 } : { x: 0, z: -2.3, yaw: Math.PI }, { pitch: -.25, jongkok: false });
       saya.hadap = saya.yaw; if (tuan || !lanjut) Object.assign(dia, aku ? { x: 0, z: -2.3, tx: 0, tz: -2.3, tyaw: Math.PI } : { x: .2, z: 2.3, tx: .2, tz: 2.3, tyaw: 0 });
-      ke('main'); tokoh[1 - aku]?.buang(); tokoh[1 - aku] = null; pasangTokoh(aku, simpan.gaya); if (!latihan && lawan) pasangTokoh(1 - aku, lawan.gaya);
-      aturPov(simpan.pov); papan(); perintahBaru(d.p, true); $('kabar').textContent = ''; $('t-jongkok').classList.remove('aktif');
+      ke('main'); tokoh[1 - aku]?.buang(); tokoh[1 - aku] = null; pasangTokoh(aku, simpan.gaya); if (lawan) pasangTokoh(1 - aku, lawan.gaya);
+      aturPov(simpan.pov); papan(); $('kabar').textContent = ''; $('t-jongkok').classList.remove('aktif'); $('t-jongkok').textContent = 'Jongkok'; $('arahan').hidden = true; mulaiBabak(d.b);
       navigator.wakeLock?.request('screen').catch(() => {}); break;
     }
+    case 'babak': mulaiBabak(d.b); bunyi.perintah(); break;
     case 'muncul': taruhBarang(d.b, true); if (BONUS[d.b.tipe]) kabar(`Ada ${BONUS[d.b.tipe].nama} di ruangan. ${BONUS[d.b.tipe].kata}.`); break;
+    case 'hapus': for (const i of d.id) { const x = copot(i); if (x) dunia.remove(x.mesh); } break;
     case 'perintah': perintahBaru(d.p); break;
     case 'lewat': kabar('Waktu perintah habis. Ganti perintah.'); break;
     case 'wadah': { const w = kantor.wadah[d.id]; if (!w) break; w.buka = d.buka; if (d.buka) { if (akuYang) bunyi.buka(); else tokoh[d.siapa]?.raih(); } break; }
     case 'ambil': {
-      main.skor = [...d.skor]; if (main.perintah) main.perintah.sisa = d.sisa; papan(); lukisSisa(); if (!b) break; copot(d.id); luncur(b, d.siapa); tokoh[d.siapa]?.raih();
+      main.skor = [...d.skor]; if (main.perintah) main.perintah.sisa = d.sisa; papan(); lukisMemo(); if (!b) break; copot(d.id); luncur(b, d.siapa); tokoh[d.siapa]?.raih();
       if (akuYang) { bunyi.ambil(d.beruntun); navigator.vibrate?.(25); kabar(d.beruntun > 2 ? `${namaBarang(b)}, ${d.beruntun} kali beruntun` : `Dapat ${namaBarang(b)}`, d.siapa); } else { bunyi.lawan(); kabar(`${namaPemain(d.siapa)} dapat ${namaBarang(b)}`, d.siapa); } break;
+    }
+    case 'bawa': k.tas = d.tas; lukisTas(); lukisMemo(); if (!b) break; copot(d.id); luncur(b, d.siapa, true); tokoh[d.siapa]?.raih(); if (akuYang) { bunyi.ambil(d.tas[aku].length); navigator.vibrate?.(25); } else kabar(`${namaPemain(d.siapa)} mengambil ${namaBarang(b)}`, d.siapa); break;
+    case 'pasang': k.tas = d.tas; k.pasang = d.pasang; main.skor = [...d.skor]; papan(); susunRakitan(k); lukisTas(); lukisMemo(); tokoh[d.siapa]?.raih(); if (akuYang) bunyi.pasang(); kabar(`${namaPemain(d.siapa)} memasang ${d.pasang[d.siapa].length} dari ${RAKITAN[k.apa].bagian.length} bagian`, d.siapa); break;
+    case 'pesan': if (akuYang) kabar(d.teks); break;
+    case 'lempar': { k.tas = d.tas; lukisTas(); tokoh[d.siapa]?.raih(); bunyi.lempar(); const m = new THREE.Mesh(geometriBarang(d.b), BAHAN); m.position.set(d.x, d.y, d.z); m.castShadow = true; dunia.add(m); peluru.push({ m, siapa: d.siapa, vx: d.vx, vy: d.vy, vz: d.vz, umur: 0 }); break; }
+    case 'kena': { main.skor = [...d.skor]; papan(); const i = peluru.findIndex((p) => p.siapa === d.siapa && !p.diam); if (i >= 0) Object.assign(peluru[i], { vx: -peluru[i].vx * .15, vz: -peluru[i].vz * .15, vy: 1.6, pantul: true }); tokoh[d.korban]?.kena(); bunyi.kena();
+      if (d.korban === aku) { main.beku = kini() + 1200; main.goncang = kini() + 450; navigator.vibrate?.([60, 40, 60]); kabar(`Kamu kena lemparan ${namaPemain(d.siapa)}`, d.siapa); } else { besar('Kena!'); kabar(`Lemparanmu kena ${namaPemain(d.korban)}`, d.siapa); } break; }
+    case 'duduk': main.skor = [...d.skor]; papan(); k.duduk[d.siapa] = true; if (akuYang) { dudukkan(aku); bunyi.buka(); } lukisMemo(); kabar(`${namaPemain(d.siapa)} ${d.cepat ? 'duduk lebih dulu, tambah 1' : 'sudah duduk'}`, d.siapa); break;
+    case 'pcMulai': bukaPc(d.game, d.s); break;
+    case 'pc': if (pcLayar.game) pcLayar.terima(d.s); break;
+    case 'usai': {
+      main.skor = [...d.skor]; papan(); k.tahap = 'usai'; if (balap) balap.berhenti = true; const n = d.menang >= 0 ? `${namaPemain(d.menang)} ${d.teks === 'waktu habis' ? 'unggul' : d.teks}` : d.menang === -1 ? 'Seri' : 'Waktu habis', isi = d.tambah ? (d.menang >= 0 ? `Tambah ${d.tambah} angka untuk ${namaPemain(d.menang)}.` : 'Masing-masing mendapat 1 angka.') : 'Angka yang terkumpul tetap dihitung.';
+      arahan('Babak selesai', n, `${isi} Skor ${d.skor[0]} : ${d.skor[1]}`); if (d.menang === aku) bunyi.menang(); else if (d.menang === 1 - aku) bunyi.kalah(); break;
     }
     case 'bonus': if (b) { copot(d.id); luncur(b, d.siapa, true); }
       if (akuYang) { bunyi.bonus(); if (d.jenis === 'kopi') main.cepat = kini() + 7000; else main.sorot = kini() + 6000; } else kabar(`${namaPemain(d.siapa)} mengambil ${BONUS[d.jenis].nama}`, d.siapa); break;
-    case 'salah': if (akuYang) { main.beku = kini() + 1300; bunyi.salah(); navigator.vibrate?.([40, 40, 40]); kabar(`Bukan itu. ${b ? namaBarang(b) : 'Barangnya'} tidak dicari.`); } if (b) b.goyang = 1; break;
+    case 'salah': if (akuYang) { main.beku = kini() + 1300; bunyi.salah(); navigator.vibrate?.([40, 40, 40]); kabar(k.jenis === 'rakit' ? 'Itu bukan suku cadang.' : `Bukan itu. ${b ? namaBarang(b) : 'Barangnya'} tidak dicari.`); } if (b) b.goyang = 1; break;
     case 'telat': if (akuYang) kabar('Keduluan!'); break;
     case 'jauh': if (akuYang) kabar('Terlalu jauh'); break;
     case 'selesai': tamat(d.skor); break;
   }
 }
 function tamat(skor) {
-  clearInterval(pewaktu); hasilAkhir = skor; const s = skor[aku], l = skor[1 - aku];
+  clearInterval(pewaktu); robot = null; tutupPc(); hasilAkhir = skor; const s = skor[aku], l = skor[1 - aku];
   if (!latihan && s > l) { simpan.hadiah++; catat(); }
-  if (latihan || s > l) bunyi.menang(); else bunyi.kalah();
-  $('hasil-judul').textContent = latihan ? 'Latihan selesai' : s > l ? 'Kamu menang' : s === l ? 'Skor seri' : `${namaPemain(1 - aku)} menang`;
-  const w = $('hasil-skor'); w.textContent = ''; for (const i of latihan ? [0] : [0, 1]) { const d = document.createElement('div'), b = document.createElement('b'); d.className = 's' + i; b.textContent = skor[i]; d.append(namaPemain(i), b); w.append(d); }
-  ke('hasil'); $('hasil-status').textContent = ''; tampilHadiah(); kabariProfil(); $('b-lagi').disabled = !latihan && !lawanSiap;
+  if (s > l) bunyi.menang(); else bunyi.kalah();
+  $('hasil-judul').textContent = s > l ? 'Kamu menang' : s === l ? 'Skor seri' : `${namaPemain(1 - aku)} menang`;
+  const w = $('hasil-skor'); w.textContent = ''; for (const i of [0, 1]) { const d = document.createElement('div'), b = document.createElement('b'); d.className = 's' + i; b.textContent = skor[i]; d.append(namaPemain(i), b); w.append(d); }
+  ke('hasil'); $('hasil-status').textContent = ''; tampilHadiah(); kabariProfil();
 }
-function papan() { for (const i of [0, 1]) { $('n' + i).textContent = namaPemain(i); $('k' + i).textContent = main.skor[i]; } document.querySelector('#skor .s1').hidden = latihan; }
-function lukisSisa() { const p = main.perintah, w = $('memo-sisa'); w.textContent = ''; for (let i = 0; i < p.butuh; i++) { const x = document.createElement('i'); if (i < p.butuh - p.sisa) x.className = 'ada'; w.append(x); } }
+function papan() { for (const i of [0, 1]) { $('n' + i).textContent = namaPemain(i); $('k' + i).textContent = main.skor[i]; } }
 function perintahBaru(p, diam) {
-  main.perintah = { ...p, batas: kini() + p.waktu * 1000 }; const w = WARNA[p.nilai[1] || p.nilai[0]]; $('memo-warna').hidden = !w; $('memo-warna').style.background = w || ''; const k = kalimat(p); $('memo-teks').textContent = `${p.butuh} ${k}`; lukisSisa();
+  main.perintah = { ...p, batas: kini() + p.waktu * 1000 }; lukisMemo();
   $('memo').classList.remove('baru'); void $('memo').offsetWidth; $('memo').classList.add('baru'); if (!diam) bunyi.perintah(); if (main.sorot > kini()) for (const b of main.barang.values()) lepasSorot(b);
 }
 function kabar(teks, no) { const d = document.createElement('div'); d.textContent = teks; if (no !== undefined) d.className = 's' + no; const w = $('kabar'); w.append(d); while (w.children.length > 4) w.firstChild.remove(); setTimeout(() => d.remove(), 2800); }
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
 function luncur(b, siapa, bonus) { b.mesh.visible = true; terbang.push({ m: b.mesh, dari: b.mesh.position.clone(), u: 0, siapa, warna: WARNA[b.warna], bonus }); }
 function lepasSorot(b) { if (b.sorot) { dunia.remove(b.sorot); b.sorot = null; } }
+function lempar() {
+  if (!sedangMain() || saya.duduk || balap || main.babak?.jenis !== 'serang' || !main.babak.tas[aku].length || kini() < main.beku || main.akhir - kini() > main.lama * 1000) return;
+  let yaw = simpan.pov === 2 ? saya.hadap : saya.yaw, pitch = simpan.pov === 2 ? .05 : saya.pitch + .08; const dx = dia.x - saya.x, dz = dia.z - saya.z, j = Math.hypot(dx, dz), ke = Math.atan2(-dx, -dz), beda = Math.abs(Math.atan2(Math.sin(ke - yaw), Math.cos(ke - yaw)));
+  // Bantuan bidik bila arah sudah hampir tepat
+  if (beda < (simpan.pov === 2 ? .6 : sentuh ? .3 : .2)) { yaw = ke; pitch = Math.atan2((dia.jongkok ? .6 : 1) - (saya.jongkok ? .75 : 1.2) + 2.5 * (j / 9.5) ** 2, j); }
+  saya.hadap = yaw; tokoh[aku]?.raih(); tanganFp.u = 1; tanganFp.ke.set(saya.x - Math.sin(yaw) * 2, 1.4, saya.z - Math.cos(yaw) * 2); aksi('lempar', { yaw, pitch });
+}
 
 // ---------- Kendali ----------
 const tekan = new Set(); let stik = { x: 0, y: 0 }, pandang = null, stikId = null, stikAwal = null;
@@ -268,8 +346,8 @@ const jongkok = () => { saya.jongkok = !saya.jongkok; $('t-jongkok').classList.t
 const putar = (dx, dy, k) => { saya.yaw -= dx * k * simpan.peka; saya.pitch = jepit(saya.pitch - dy * k * simpan.peka, simpan.pov ? -1.0 : -1.45, simpan.pov ? .5 : 1.2); };
 const sedangMain = () => layar === 'main' && !$('menu').open;
 addEventListener('keydown', (e) => {
-  if (!sedangMain()) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; tekan.add(e.code);
-  if (e.code === 'KeyE' || e.code === 'Space') ambil(); if (e.code === 'KeyV') gantiPov(); if (e.code === 'KeyC') jongkok(); if (e.code === 'KeyM' || e.code === 'Escape') bukaMenu();
+  if (!sedangMain()) return; if (pcLayar.game) { if (e.code === 'Escape') bukaMenu(); else if (pcLayar.tekan(e)) e.preventDefault(); return; } if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; tekan.add(e.code);
+  if (balap) return; if (e.code === 'KeyF') lempar(); if (e.code === 'KeyE' || e.code === 'Space') ambil(); if (e.code === 'KeyV') gantiPov(); if (e.code === 'KeyC') jongkok(); if (e.code === 'KeyM' || e.code === 'Escape') bukaMenu();
 });
 addEventListener('keyup', (e) => tekan.delete(e.code)); addEventListener('blur', () => tekan.clear());
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('terkunci', !!document.pointerLockElement));
@@ -278,7 +356,7 @@ const kv = $('kanvas'); kv.addEventListener('contextmenu', (e) => e.preventDefau
 function lukisStik() { $('stik').firstElementChild.style.transform = `translate(${stik.x * 40}px,${stik.y * 40}px)`; }
 kv.addEventListener('pointerdown', (e) => {
   if (layar !== 'main') { pandang = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
-  if (e.pointerType === 'mouse') { if (document.pointerLockElement) { ambil(); return; } try { kv.requestPointerLock()?.catch?.(() => {}); } catch { /* geser tetap berfungsi */ } }
+  if (e.pointerType === 'mouse') { if (balap || pcLayar.game) return; if (document.pointerLockElement) { if (e.button === 2 || (!main.sasaran && main.babak?.jenis === 'serang')) lempar(); else ambil(); return; } try { kv.requestPointerLock()?.catch?.(() => {}); } catch { /* geser tetap berfungsi */ } }
   try { kv.setPointerCapture(e.pointerId); } catch { /* sentuhan sudah selesai */ }
   if (e.pointerType !== 'mouse' && stikId === null && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .4) { stikId = e.pointerId; const r = $('stik').getBoundingClientRect(); stikAwal = { x: jepit(e.clientX, 62, innerWidth), y: Math.min(e.clientY, innerHeight - 62), px: e.clientX, py: e.clientY, t: kini() }; $('stik').style.translate = `${stikAwal.x - r.left - r.width / 2}px ${stikAwal.y - r.top - r.height / 2}px`; return; }
   if (!pandang) pandang = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: e.clientX, ay: e.clientY, t: kini(), jarak: 0 };
@@ -294,6 +372,8 @@ const lepas = (e) => {
 };
 kv.addEventListener('pointerup', lepas); kv.addEventListener('pointercancel', lepas);
 $('t-ambil').onpointerdown = (e) => { e.preventDefault(); ambil(); }; $('t-ambil').onclick = (e) => { if (e.detail === 0) ambil(); };
+$('t-lempar').onpointerdown = (e) => { e.preventDefault(); lempar(); }; $('t-lempar').onclick = (e) => { if (e.detail === 0) lempar(); };
+const setir = { kiri: 0, kanan: 0, rem: 0 }; for (const k in setir) { const b = $('s-' + k); b.onpointerdown = (e) => { e.preventDefault(); setir[k] = 1; try { b.setPointerCapture(e.pointerId); } catch { /* sentuhan selesai */ } }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { setir[k] = 0; }; }
 $('t-pov').onclick = (e) => { gantiPov(); e.currentTarget.blur(); }; $('t-jongkok').onclick = jongkok; $('t-menu').onclick = bukaMenu;
 function bukaMenu() { document.exitPointerLock?.(); tekan.clear(); $('peka').value = simpan.peka; $('bunyi').checked = simpan.bunyi; $('menu').showModal(); }
 $('peka').oninput = () => { simpan.peka = +$('peka').value; catat(); }; $('bunyi').onchange = () => { simpan.bunyi = $('bunyi').checked; aturBunyi(simpan.bunyi); catat(); };
@@ -309,6 +389,9 @@ function terjangkau(p, tembus) {
   return kantor.sinar(vC.set(saya.x, kepalaY(), saya.z), p, .02) > .985 || kantor.sinar(vC.set(saya.x, kepalaY() * .62, saya.z), p, .02) > .985;
 }
 function* calon() {
+  const k = main.babak; if (!k || k.tahap === 'usai' || saya.duduk) return;
+  if (k.jenis === 'pc') { if (k.tahap === 'jalan') yield { m: 'duduk', p: kantor.pc[k.pc[aku]].layar.clone(), tembus: true }; return; }
+  if (k.jenis === 'rakit') yield { m: 'pasang', p: kantor.mejaRakit[aku].clone().add(vB.set(0, .2, 0)), tembus: true };
   for (const b of main.barang.values()) if (terlihat(b)) yield { b, p: titikTengah(b, new THREE.Vector3()), tembus: b.t.wadah !== undefined };
   for (const w of kantor.wadah) if (!w.buka) yield { w, p: w.pusat.clone().addScaledVector(w.arah, .06) };
 }
@@ -335,7 +418,7 @@ function ambil(c = main.sasaran) {
   if (!sedangMain() || kini() < main.beku || kini() < tahanAmbil || main.akhir - kini() > main.lama * 1000) return; tahanAmbil = kini() + 180;
   tokoh[aku]?.raih(); tanganFp.u = 1; if (!c) return;
   saya.hadap = Math.atan2(saya.x - c.p.x, saya.z - c.p.z); tanganFp.ke.copy(c.p);
-  if (c.w) { if (tuan) wasit?.buka(0, c.w.id); else jar?.kirim({ t: 'buka?', id: c.w.id }); } else if (tuan) wasit?.ambil(0, c.b.id); else jar?.kirim({ t: 'ambil?', id: c.b.id });
+  if (c.m) { if (c.m === 'pasang' && !main.babak.tas[aku].length) kabar('Cari suku cadangnya dulu di ruangan'); else aksi(c.m); } else if (c.w) aksi('buka', c.w.id); else aksi('ambil', c.b.id);
 }
 const tanganFp = { u: 0, ke: new THREE.Vector3(), grup: new THREE.Group(), pemilik: null };
 kamera.add(tanganFp.grup);
@@ -344,12 +427,13 @@ kamera.add(tanganFp.grup);
 let lalu = kini(), kirimLalu = 0, cariLalu = 0, putarP = 0, waktuP = 0;
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), s4 = new THREE.Vector3(1, 1, 1);
 function maju(dt) {
-  const t = kini(), sisa = (main.akhir - t) / 1000, siap = sisa <= main.lama;
+  const t = kini(), sisa = (main.akhir - t) / 1000, siap = sisa <= main.lama, bk = main.babak; robot?.detak(dt);
+  if (siap && bk.tahap !== 'usai' && !$('arahan').hidden) $('arahan').hidden = true;
   // Gerak
   let x = stik.x, y = stik.y; const T = (a, b) => (tekan.has(a) || tekan.has(b) ? 1 : 0);
   x += T('KeyD', 'ArrowRight') - T('KeyA', 'ArrowLeft'); y += T('KeyS', 'ArrowDown') - T('KeyW', 'ArrowUp'); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-  const v = siap && !$('menu').open ? (saya.jongkok ? 1.6 : 2.9) * (t < main.cepat ? 1.6 : 1) : 0, s = Math.sin(saya.yaw), c = Math.cos(saya.yaw), vx = (x * c + y * s) * v, vz = (-x * s + y * c) * v;
-  const ax = saya.x, az = saya.z; saya.x += vx * dt; saya.z += vz * dt; kantor.tahan(saya); saya.laju += (Math.hypot(saya.x - ax, saya.z - az) / Math.max(dt, .001) - saya.laju) * Math.min(1, dt * 14);
+  const v = siap && !$('menu').open && !saya.duduk && !(bk.jenis === 'serang' && t < main.beku) ? (saya.jongkok ? 1.6 : 2.9) * (t < main.cepat ? 1.6 : 1) : 0, s = Math.sin(saya.yaw), c = Math.cos(saya.yaw), vx = (x * c + y * s) * v, vz = (-x * s + y * c) * v;
+  const ax = saya.x, az = saya.z; saya.x += vx * dt; saya.z += vz * dt; if (!saya.duduk) kantor.tahan(saya); saya.laju += (Math.hypot(saya.x - ax, saya.z - az) / Math.max(dt, .001) - saya.laju) * Math.min(1, dt * 14);
   const tujuHadap = simpan.pov === 0 ? saya.yaw : l > .1 && v ? Math.atan2(-vx, -vz) : simpan.pov === 1 && kini() > tahanAmbil + 400 ? saya.yaw : saya.hadap; saya.hadap += Math.atan2(Math.sin(tujuHadap - saya.hadap), Math.cos(tujuHadap - saya.hadap)) * Math.min(1, dt * 14);
   // Lawan
   const h = Math.min(1, dt * 12); dia.x += (dia.tx - dia.x) * h; dia.z += (dia.tz - dia.z) * h; dia.yaw += Math.atan2(Math.sin(dia.tyaw - dia.yaw), Math.cos(dia.tyaw - dia.yaw)) * h;
@@ -366,10 +450,13 @@ function maju(dt) {
       u = jepit(u, .02, 1); saya.zoom = u < (saya.zoom ?? 1) ? u : (saya.zoom ?? 1) + (u - (saya.zoom ?? 1)) * Math.min(1, dt * 5); kamera.position.lerpVectors(a, b, saya.zoom); tampak = saya.zoom > .32;
     }
   }
+  saya.uD = jepit((saya.uD || 0) + (saya.duduk ? dt * 2.2 : -1), 0, 1);
+  if (saya.duduk) { const e = saya.uD * saya.uD * (3 - 2 * saya.uD), k = saya.duduk; vA.set(k.layar.x + Math.sin(k.yaw) * .62, k.layar.y + .02, k.layar.z + Math.cos(k.yaw) * .62); kamera.position.lerp(vA, e); q4.setFromEuler(e4.set(0, k.yaw, 0)); kamera.quaternion.slerp(q4, e); tampak = false; }
+  if (t < main.goncang) { const g = (main.goncang - t) / 450 * .05; kamera.position.x += Math.sin(t * .09) * g; kamera.position.y += Math.cos(t * .11) * g; }
   if (tokoh[aku]) tokoh[aku].grup.visible = tampak; kamera.updateMatrixWorld();
   // Tangan saat memakai sudut pandang mata
   if (tanganFp.pemilik !== tokoh[aku]) { tanganFp.pemilik = tokoh[aku]; tanganFp.grup.clear(); const m = tokoh[aku].tangan.children[0].clone(); m.castShadow = false; m.rotation.x = Math.PI / 2 + .15; m.scale.setScalar(.9); tanganFp.grup.add(m); }
-  tanganFp.grup.visible = pov === 0; tanganFp.u = Math.max(0, tanganFp.u - dt * 3.2); { const u = Math.sin(tanganFp.u * Math.PI), g = Math.sin(t * .0055) * Math.min(1, saya.laju / 3) * .015; vC.copy(tanganFp.ke); kamera.worldToLocal(vC); vC.z += .32; const jl = vC.length(); if (jl > .75) vC.multiplyScalar(.75 / jl); if (!main.sasaran && jl > 2.5) vC.set(.1, -.1, -.6); tanganFp.grup.position.set(.27, -.27 + g, -.2).lerp(vC, u * .9); tanganFp.grup.rotation.y = .22 * (1 - u); }
+  tanganFp.grup.visible = pov === 0 && !saya.duduk; tanganFp.u = Math.max(0, tanganFp.u - dt * 3.2); { const u = Math.sin(tanganFp.u * Math.PI), g = Math.sin(t * .0055) * Math.min(1, saya.laju / 3) * .015; vC.copy(tanganFp.ke); kamera.worldToLocal(vC); vC.z += .32; const jl = vC.length(); if (jl > .75) vC.multiplyScalar(.75 / jl); if (!main.sasaran && jl > 2.5) vC.set(.1, -.1, -.6); tanganFp.grup.position.set(.27, -.27 + g, -.2).lerp(vC, u * .9); tanganFp.grup.rotation.y = .22 * (1 - u); }
   // Barang
   kantor.animasi(dt);
   const sorot = t < main.sorot;
@@ -388,29 +475,43 @@ function maju(dt) {
     f.m.position.lerpVectors(f.dari, vA, e); f.m.position.y += Math.sin(u * Math.PI) * .22; f.m.rotation.y += dt * 9; f.m.scale.setScalar(1 - e * .55);
     if (u >= 1) { dunia.remove(f.m); if (!f.bonus) tokoh[f.siapa]?.isiKeranjang(f.warna); terbang.splice(i, 1); }
   }
+  for (let i = peluru.length; i--;) {
+    const p = peluru[i]; p.umur += dt; if (p.umur > 3.5) { dunia.remove(p.m); peluru.splice(i, 1); continue; } if (p.diam) { p.m.scale.setScalar(jepit((3.5 - p.umur) * 2, .01, 1)); continue; }
+    vA.copy(p.m.position); p.vy -= 5 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.m.rotation.x += dt * 12; p.m.rotation.y += dt * 7; const q = p.m.position;
+    if (q.y <= .02) { q.y = .02; p.diam = true; p.m.rotation.x = 0; } else if (!p.jatuh && (Math.abs(q.x) > PANJANG / 2 || Math.abs(q.z) > LEBAR / 2 || kantor.sinar(vA, q) < 1)) { q.copy(vA); p.vx *= -.12; p.vz *= -.12; p.vy = Math.min(p.vy, 0); p.jatuh = true; }
+  }
+  tanda.forEach((k, i) => { if (!k.g.visible) return; k.p.position.y = (bk.jenis === 'pc' ? .55 : .95) + Math.sin(t * .005 + i) * .06; k.p.rotation.y = t * .002; k.p.scale.setScalar(i === aku ? 1.25 : .7); k.p.material.opacity = i === aku ? 1 : .55; });
+  if (bk.jenis === 'rakit') rakitan.forEach((g, i) => { g.rotation.y += dt * (bk.pasang[i].length === g.children.length ? 3 : .35); });
   // Sasaran
   if (t - cariLalu > 50) { cariLalu = t; main.sasaran = siap ? cariSasaran() : null; }
-  const sa = main.sasaran, tb = $('t-ambil'), beku = t < main.beku, teks = beku ? 'Tunggu' : sa ? (sa.w ? `Buka ${sa.w.jenis}` : `Ambil ${namaBarang(sa.b)}`) : 'Ambil';
+  const sa = main.sasaran, tb = $('t-ambil'), beku = t < main.beku, teks = beku ? 'Tunggu' : sa ? (sa.m ? (sa.m === 'duduk' ? 'Duduk di PC' : 'Pasang di meja') : sa.w ? `Buka ${sa.w.jenis}` : `Ambil ${namaBarang(sa.b)}`) : 'Ambil';
   if (tb.firstElementChild.textContent !== teks) tb.firstElementChild.textContent = teks; tb.classList.toggle('ada', !!sa && !beku); $('bidik').classList.toggle('kena', !!sa);
-  garis.visible = !!sa; if (sa) { const m = sa.b ? sa.b.mesh : sa.w.mesh; garis.geometry = m.geometry; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const p = m.geometry.boundingSphere, k = 1 + (sa.b ? .018 : .012) / p.radius * (sa.b ? 1 : 1.4); m.updateMatrix(); garis.matrix.copy(m.matrix).multiply(m4.makeScale(k, k, k).setPosition(p.center.x * (1 - k), p.center.y * (1 - k), p.center.z * (1 - k))); garis.matrixWorldNeedsUpdate = true; }
+  garis.visible = !!sa && !sa.m; if (garis.visible) { const m = sa.b ? sa.b.mesh : sa.w.mesh; garis.geometry = m.geometry; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const p = m.geometry.boundingSphere, k = 1 + (sa.b ? .018 : .012) / p.radius * (sa.b ? 1 : 1.4); m.updateMatrix(); garis.matrix.copy(m.matrix).multiply(m4.makeScale(k, k, k).setPosition(p.center.x * (1 - k), p.center.y * (1 - k), p.center.z * (1 - k))); garis.matrixWorldNeedsUpdate = true; }
   // Waktu
   const tampil = Math.ceil(jepit(sisa, 0, main.lama)); $('waktu').textContent = `${Math.floor(tampil / 60)}:${String(tampil % 60).padStart(2, '0')}`; $('waktu').classList.toggle('genting', siap && tampil <= 30);
   const hitung = Math.ceil(sisa - main.lama); if (hitung !== main.hitungLalu) { main.hitungLalu = hitung; if (hitung >= 0 && hitung <= 3) { besar(hitung ? hitung : 'Mulai'); if (hitung) bunyi.detik(); else bunyi.mulai(); } }
-  if (tampil !== main.detikLalu) { main.detikLalu = tampil; if (siap && tampil <= 10 && tampil > 0) bunyi.detik(); if (siap && tampil === 30) besar('30 detik'); }
-  if (main.perintah) $('memo-waktu').firstElementChild.style.transform = `scaleX(${jepit((main.perintah.batas - t) / 1000 / main.perintah.penuh, 0, 1)})`;
+  if (tampil !== main.detikLalu) { main.detikLalu = tampil; if (siap && tampil <= 10 && tampil > 0) bunyi.detik(); if (siap && tampil === 30 && main.lama > 40) besar('30 detik'); }
+  $('memo-waktu').firstElementChild.style.transform = `scaleX(${main.perintah ? jepit((main.perintah.batas - t) / 1000 / main.perintah.penuh, 0, 1) : jepit(sisa / (main.lama || 1), 0, 1)})`; pcLayar.gambar();
   const eb = t < main.cepat ? `Lari cepat ${Math.ceil((main.cepat - t) / 1000)}` : sorot ? `Petunjuk ${Math.ceil((main.sorot - t) / 1000)}` : ''; if ($('efek-bonus').textContent !== eb) $('efek-bonus').textContent = eb;
+}
+let progresLalu = 0;
+function menyetir(dt) {
+  const t = kini(), T = (...a) => (a.some((x) => tekan.has(x)) ? 1 : 0), rem = T('KeyS', 'ArrowDown', 'Space') || setir.rem, gas = sentuh ? 1 - rem : T('KeyW', 'ArrowUp'); balap.langkah(dt, { gas: rem ? 0 : gas, rem, belok: T('KeyA', 'ArrowLeft') + setir.kiri - T('KeyD', 'ArrowRight') - setir.kanan }); balap.gambar(gambar);
+  if (t - kirimLalu > 50) { kirimLalu = t; jar?.kirim(balap.kirim()); } if (t - progresLalu > 100) { progresLalu = t; aksi('langkah', { p: balap.kirim().p }); if (latihan && balap) wasit?.langkah(1, { p: balap.mobil[1].maju / 480 }); } if (!balap) return;
+  const h = Math.ceil((balap.mulai - t) / 1000); if (h !== balap.hitung) { balap.hitung = h; if (h >= 0 && h <= 3) { besar(h || 'Jalan'); if (h) bunyi.detik(); else bunyi.mulai(); } }
+  const i = balap.info(); $('b-putaran').textContent = `${i.putaran}/3`; $('b-posisi').textContent = i.posisi; $('b-laju').textContent = i.laju; $('b-pesan').textContent = i.salah ? 'Putar balik, arahnya salah' : '';
 }
 function besar(t) { const b = $('besar'); b.textContent = t; b.classList.remove('muncul'); void b.offsetWidth; b.classList.add('muncul'); }
 function pajang(dt) {
   waktuP += dt; const berdua = tokohP.length > 1, tegak = innerWidth < innerHeight; if (!pandang) putarP *= .985;
-  kamP.position.set(0, 1.15, (berdua ? 4.6 : 3.7) * (tegak ? 1.8 : innerWidth / innerHeight < 1.5 ? 1.25 : 1)); kamP.lookAt(0, .74, 0);
-  for (const { k, no } of tokohP) { const men = layar === 'hasil' && hasilAkhir && (latihan || hasilAkhir[no] > hasilAkhir[1 - no]), kal = layar === 'hasil' && hasilAkhir && !latihan && hasilAkhir[no] < hasilAkhir[1 - no]; k.grup.rotation.y = putarP + Math.sin(waktuP * .6) * .25 - k.grup.position.x * .3; k.animasi(dt, { menang: men, sedih: kal }); }
+  kamP.position.set(0, 1.15, (berdua ? 4.6 : 3.7) * (tegak ? 2 : innerWidth / innerHeight < 1.5 ? 1.25 : 1)); kamP.lookAt(0, .74, 0);
+  for (const { k, no } of tokohP) { const men = layar === 'hasil' && hasilAkhir && hasilAkhir[no] > hasilAkhir[1 - no], kal = layar === 'hasil' && hasilAkhir && hasilAkhir[no] < hasilAkhir[1 - no]; k.grup.rotation.y = putarP + Math.sin(waktuP * .6) * .25 - k.grup.position.x * .3; k.animasi(dt, { menang: men, sedih: kal }); }
   if (kertasRia.visible) { for (let i = 0; i < 110; i++) { const f = (waktuP * (.16 + (i % 5) * .02) + i * .137) % 1; vA.set(Math.sin(i * 12.9) * 1.9, 2.7 - f * 2.9, Math.cos(i * 7.3) * 1.1); m4.compose(vA, q4.setFromEuler(e4.set(waktuP * 3 + i, i, waktuP * 2 + i)), s4); kertasRia.setMatrixAt(i, m4); } kertasRia.instanceMatrix.needsUpdate = true; }
 }
 function putaran() {
   requestAnimationFrame(putaran); const t = kini(), dt = Math.min(.05, (t - lalu) / 1000); lalu = t;
-  if (layar === 'main') { maju(dt); gambar.render(dunia, kamera); } else { pajang(dt); gambar.render(panggung, kamP); }
+  if (layar === 'main' && balap) menyetir(dt); else if (layar === 'main') { maju(dt); gambar.render(dunia, kamera); } else { pajang(dt); gambar.render(panggung, kamP); }
 }
 ke('beranda'); putaran();
 // Dipakai untuk pengujian
-window.__kk = { main, saya, dia, simpan, kantor, gambar, ambil, aturPov, cocok: (b) => cocok(main.perintah, b, kantor.titik), get wasit() { return wasit; }, get layar() { return layar; }, get jar() { return jar; } };
+window.__kk = { aksi, lempar, pcLayar, terima, get balap() { return balap; }, get robot() { return robot; }, main, saya, dia, simpan, kantor, gambar, ambil, aturPov, cocok: (b) => cocok(main.perintah, b, kantor.titik), get wasit() { return wasit; }, get layar() { return layar; }, get jar() { return jar; } };
